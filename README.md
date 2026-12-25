@@ -1,82 +1,112 @@
 <p align="center"><img src="docs/img/banner.png" alt="how-deep-is-deep-enough" width="100%"></p>
 
-Metagenomic-Depth-Analysis
-An Automated Snakemake Workflow for Assessing Subsampling Effects on Taxonomic Abundance
+<h1 align="center">🧫 How Deep Is Deep Enough?</h1>
+<p align="center"><b>A Snakemake workflow that subsamples a metagenome from 10% to 100% and measures what sequencing depth does to taxonomic profiles.</b></p>
 
-📌 Project Overview
-How much sequencing is "enough"? This project provides a reproducible framework to answer that question. It automates the process of subsampling large metagenomic datasets to various depths (10% to 100%) to quantify how sequencing effort impacts the detection of species and the stability of community profiles.
+<p align="center">
+  <img src="https://img.shields.io/badge/Snakemake-workflow-39a275?logo=snakemake&logoColor=white" alt="Snakemake">
+  <img src="https://img.shields.io/badge/Kraken2-%2B%20Bracken-orange" alt="Kraken2 + Bracken">
+  <img src="https://img.shields.io/badge/Python-pandas%20%7C%20seaborn-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/sample-SRR1805151-blueviolet" alt="Sample">
+  <img src="https://img.shields.io/badge/depths-6-yellow" alt="Depths">
+</p>
 
-🔬 Key Research Questions:
-Diversity: How does sequencing depth affect Alpha Diversity (Species Richness)?
+> **Finding:** on one human stool sample, dominant taxa such as *Bacteroides vulgatus* are well represented at 25% depth (Spearman ρ > 0.9), while rare-species discovery keeps climbing with depth.
 
-Stability: At what depth does the relative abundance of dominant species stabilize?
+---
 
-Efficiency: What is the point of diminishing returns for rare species discovery?
+## 📌 Overview
 
-🛠 Tech Stack & Tools
-Workflow Management: Snakemake
+How much sequencing is "enough"? This workflow subsamples a paired-end metagenome to several depths, classifies each subsample, and compares the resulting community profiles to quantify how sequencing effort changes species detection and abundance stability.
 
-Taxonomic Profiling: Kraken2 & Bracken
+### 🔬 Questions it asks
 
-Data Manipulation: seqtk, fastp
+| Question | Measured by |
+|---|---|
+| **Diversity:** how does depth change species richness? | Rarefaction curve |
+| **Stability:** at what depth do dominant species stabilize? | Correlation across depths, stacked bars |
+| **Efficiency:** where do rare species stop being found? | Top-species heatmap, abundance table |
 
-Analysis & Visualization: Python (Pandas, Matplotlib, Seaborn)
+## 🛠 Tools
 
-Environment: Conda / Mamba
+| Step | Tool |
+|---|---|
+| Workflow | Snakemake |
+| Subsampling | seqtk (seed 111) |
+| QC | fastp |
+| Classification | Kraken2 (standard-8 database) |
+| Abundance estimation | Bracken (species level) |
+| Analysis and plots | Python: pandas, matplotlib, seaborn |
+| Environment | Conda / Mamba |
 
-🚀 Pipeline Architecture
-The pipeline follows a modular "Fan-Out, Fan-In" logic:
+## 🚀 Pipeline
 
-Subsample: Stochastic read selection using seqtk.
+```mermaid
+flowchart LR
+    A[Paired FASTQ] --> B[seqtk subsample<br/>10 / 25 / 50 / 75 / 90 / 100 %]
+    B --> C[fastp QC]
+    C --> D[Kraken2]
+    D --> E[Bracken]
+    E --> F[aggregate.py<br/>master abundance table]
+    F --> G[plots<br/>rarefaction, correlation,<br/>stacked bar, heatmap]
+```
 
-QC: Quality filtering and adapter trimming via fastp.
+Fan-out per depth, fan-in to one abundance matrix (`master_abundance_table.tsv`, one row per species, one column per depth).
 
-Classify: K-mer based taxonomic assignment using Kraken2.
+## 📈 Results
 
-Estimate: Bayesian abundance estimation with Bracken.
+| Rarefaction | Depth correlation |
+|---|---|
+| <img src="docs/img/rarefaction.png" alt="Rarefaction curves"> | <img src="docs/img/correlation.png" alt="Correlation across depths"> |
 
-Aggregate: Integration of multiple depths into a single master abundance matrix.
+| Taxonomic composition | Top species |
+|---|---|
+| <img src="docs/img/taxonomic_stacked_bar.png" alt="Stacked bar by depth"> | <img src="docs/img/top_species_heatmap.png" alt="Top species heatmap"> |
 
-Analyze: Generation of Rarefaction and Correlation plots.
+<p align="center"><img src="docs/img/analysis_summary.png" alt="Analysis summary" width="90%"></p>
 
-📁 Repository Structure
-Plaintext
+## 🧬 Biological insight
 
+Using sample SRR1805151 (human stool), dominant taxa such as *Bacteroides vulgatus* are accurately represented at just 25% depth (Spearman ρ > 0.9). Rare-species discovery stays sensitive to sequencing saturation. Core community profiling can use shallower sequencing; pathogen discovery needs deep sequencing.
+
+## ⚠️ Scope
+
+- One sample, one subsampling seed. Results show the pattern for this sample, not a general rule.
+- Not tested on other samples or on another system.
+
+## 📁 Repository layout
+
+```text
 .
-├── Snakefile               # Core workflow logic
-├── config.yaml             # Global parameters and sample IDs
+├── Snakefile                    # workflow
+├── config.yaml                  # samples, depth fractions, database path, seed
 ├── scripts/
-│   ├── aggregate.py        # Merges Bracken reports into a TSV
-│   ├── plot.py             # Generates Rarefaction/Correlation curves
-│   └── stacked_bar.py      # Visualizes taxonomic shifts
-├── data/
-│   └── raw/                # Place raw .fastq.gz files here
-└── results/                # Automatically generated outputs
-📈 Example Results
-The workflow generates several key visualizations to interpret the sequencing effort:
+│   ├── aggregate.py             # merge Bracken outputs into one table
+│   ├── plot.py                  # rarefaction and correlation plots
+│   ├── stacked_bar.py           # taxonomic composition across depths
+│   └── top_species.py           # top-species heatmap
+├── master_abundance_table.tsv   # species x depth read counts
+├── fastp.json                   # example QC report
+└── docs/img/                    # banner and result figures
+```
 
-Rarefaction Curves: Visualizing the saturation of species discovery.
+## ⚙️ Usage
 
-Taxonomic Stacked Bar Plots: Demonstrating the stability of core microbes across depths.
+```bash
+git clone https://github.com/pratikbif26/how-deep-is-deep-enough.git
+cd how-deep-is-deep-enough
 
-⚙️ Installation & Usage
-1. Clone the Repository
-Bash
+mamba create -n depth_env snakemake kraken2 bracken seqtk fastp pandas matplotlib seaborn -c bioconda -c conda-forge
+conda activate depth_env
+```
 
-git clone https://github.com/yourusername/Metagenomic-Depth-Analysis.git
-cd Metagenomic-Depth-Analysis
-2. Set Up Environment
-Bash
+Put paired reads in `data/raw/` and a Kraken2 database at the path in `config.yaml`, then:
 
-mamba create -n metagenomics_env snakemake kraken2 bracken seqtk fastp pandas matplotlib seaborn -c bioconda -c conda-forge
-conda activate metagenomics_env
-3. Run the Pipeline
-Bash
+```bash
+snakemake -np          # dry run
+snakemake --cores 4    # run
+```
 
-# Perform a dry run to verify logic
-snakemake -np
+## 📄 License
 
-# Execute with 4 cores
-snakemake --cores 4
-🧬 Biological Insight
-Using sample SRR1805151 (Human Stool), this analysis revealed that dominant taxa like Bacteroides vulgatus are accurately represented at just 25% depth (Spearman ρ > 0.9), while rare species discovery remains highly sensitive to sequencing saturation, highlighting the need for deep sequencing in pathogen discovery vs. core community profiling.
+See [LICENSE](LICENSE).
