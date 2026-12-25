@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/banner.png" alt="how-deep-is-deep-enough" width="100%"></p>
+
 Metagenomic-Depth-Analysis
 An Automated Snakemake Workflow for Assessing Subsampling Effects on Taxonomic Abundance
 
